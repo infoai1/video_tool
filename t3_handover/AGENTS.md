@@ -1,6 +1,6 @@
 # English captions for Maulana Wahiduddin Khan's talks
 
-The owner is Junaid. He is not a coder. Use everyday words and short, full sentences.
+The owner is Junaid. They are not a coder. Use everyday words and short, full sentences.
 
 ## The goal
 Take the transcripts of video.spiritualmessage.org, translate them, and make caption files that Junaid can upload to
