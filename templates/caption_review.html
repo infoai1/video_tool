@@ -73,6 +73,8 @@ window.onYouTubeIframeAPIReady=function(){player=new YT.Player('cc-player',{host
 setInterval(function(){if(!player||!player.getCurrentTime)return;var s=player.getCurrentTime();
  if(stopAt&&s>=stopAt){player.pauseVideo();stopAt=null}
  rows.forEach(function(r){r.classList.toggle('now',s*1000>=+r.dataset.a&&s*1000<+r.dataset.b)})},200);
+// the site header sticks to the top and would cover the video: let it scroll away here
+document.querySelectorAll('body > header, body > * > header').forEach(function(h){if(!root.contains(h))h.style.position='static'});
 paint();var s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
 })();
 </script>
