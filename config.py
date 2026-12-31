@@ -123,3 +123,7 @@ for _cu, _cp in ([(AUTH_USER, AUTH_PASSWORD)] +
                  [(_e.get("user", ""), _e.get("password", "")) for _e in _auth.get("users", [])]):
     if _cu and _cp and _cu not in _seen_users:
         AUTH_USERS.append((_cu, _cp)); _seen_users.add(_cu)
+
+# People who only check captions (see captions.py). Never merged into AUTH_USERS:
+# those are owner logins.
+CAPTION_USERS = _auth.get("caption_users", [])

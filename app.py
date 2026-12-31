@@ -16,6 +16,7 @@ import sqlite3
 import re as _re
 _re_mwk = _re.compile(r"\s*(by\s+)?Maulana\s+Wahiduddin\s+Khan\s*", _re.I)
 
+import captions
 import config
 import corrections
 import crawled
@@ -49,6 +50,7 @@ except Exception:  # noqa: BLE001 - a missing shell must not take the site down
 
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
+app.register_blueprint(captions.bp)
 app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD_MB * 1024 * 1024
 # Static files (CSS/JS/icons) were sent with Cache-Control: no-cache -- Flask and
 # Werkzeug's own default when SEND_FILE_MAX_AGE_DEFAULT is unset -- so the browser
@@ -172,6 +174,12 @@ def login():
             # Owner decision 2026-09-02: every login lands on the main page,
             # never back on whatever page happened to trigger the login.
             return redirect(url_for("index"))
+        if captions.check_login(u, p):
+            session.clear()
+            session["cc_user"] = u  # not "user": that key means owner, here and in the clips app
+            session.permanent = True
+            _LOGIN_FAILS.pop(ip, None)
+            return redirect(url_for("captions.index"))
         _LOGIN_FAILS[ip] = (fails + 1, since)
         error = "Wrong username or password."
     return render_template("login.html", error=error)

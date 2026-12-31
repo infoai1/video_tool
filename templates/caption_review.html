@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Check captions: {{ t.title }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">
+<style>
+.cc-top{position:sticky;top:0;z-index:5;background:var(--bg);padding:.5rem 0;border-bottom:1px solid var(--line)}
+.cc-video{aspect-ratio:16/9;max-height:34vh;width:auto;max-width:100%;margin:0 auto;background:#000}
+.cc-video iframe,.cc-video>div{width:100%;height:100%;border:0;display:block}
+.cc-bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.5rem}
+.cc-bar span{flex:1;min-width:8rem}
+.cc button,.cc-btn{font:inherit;font-size:.92rem;min-height:40px;padding:.35rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.cc button.go{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.cc button:disabled{opacity:.45;cursor:default}
+.cc-src{direction:rtl;font-size:1.1rem;line-height:2;margin:1.6rem 0 .3rem;color:var(--muted)}
+.cc-line{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:var(--radius);background:var(--card);padding:.7rem;margin:.5rem 0;scroll-margin-top:46vh}
+.cc-line.done{border-left-color:var(--accent)}.cc-line.now{outline:2px solid var(--accent)}
+.cc-line textarea{width:100%;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;padding:.45rem;resize:vertical}
+.cc-line .cc-bar small{color:var(--muted)}
+#cc-msg{color:#b3261e;min-height:1.4em;margin:.2rem 0}
+</style>{% endblock %}
+{% block content %}
+<div class="cc" id="cc" data-id="{{ t.id }}" data-yt="{{ t.youtube_id }}" data-status="{{ t.status }}">
+<p><a href="{{ url_for('captions.index') }}">All videos</a> · Signed in as {{ who or "local" }} · <a href="{{ url_for('logout') }}">Sign out</a></p>
+<h1>{{ t.title }}</h1>
+<p>{{ t.language }} captions. For each one: press Play, compare it with what is said, correct the words if needed, then tick Correct. Changes save by themselves.</p>
+<div class="cc-top"><div class="cc-video"><div id="cc-player"></div></div>
+<div class="cc-bar"><span id="cc-count" aria-live="polite"></span>
+<button type="button" id="cc-next">Next unchecked</button>
+<button type="button" class="go" id="cc-status"></button>
+<a class="cc-btn" href="{{ url_for('captions.download', tid=t.id) }}">Download file</a></div>
+<p id="cc-msg" role="alert"></p></div>
+{% for l in lines %}
+{% if l.source %}<p class="cc-src" lang="ur">{{ l.source }}</p>{% endif %}
+<div class="cc-line{% if l.checked_by %} done{% endif %}" data-n="{{ l.n }}" data-a="{{ l.start_ms }}" data-b="{{ l.end_ms }}">
+<textarea rows="2" maxlength="200" aria-label="Caption {{ l.n }}">{{ l.text }}</textarea>
+<div class="cc-bar"><button type="button" data-do="play">Play</button>
+<label><input type="checkbox" data-do="check"{% if l.checked_by %} checked{% endif %}> Correct</label>
+<span></span><small class="cc-time"></small>
+<button type="button" data-do="early" title="Show this caption half a second earlier">Earlier</button>
+<button type="button" data-do="late" title="Show this caption half a second later">Later</button></div>
+</div>{% endfor %}
+</div>
+<script>
+(function(){
+var root=document.getElementById('cc'),base='/captions/'+root.dataset.id,msg=document.getElementById('cc-msg'),
+ rows=[].slice.call(root.querySelectorAll('.cc-line')),status=root.dataset.status,player=null,stopAt=null,
+ count=document.getElementById('cc-count'),btn=document.getElementById('cc-status');
+function fmt(ms){var s=ms/1000,m=Math.floor(s/60);return m+':'+('0'+(s-m*60).toFixed(1)).slice(-4)}
+function box(r){return r.querySelector('[data-do=check]')}
+function paint(){var n=rows.filter(function(r){return box(r).checked}).length,ok=status==='approved';
+ rows.forEach(function(r){r.classList.toggle('done',box(r).checked);
+  r.querySelector('.cc-time').textContent=fmt(+r.dataset.a)+' to '+fmt(+r.dataset.b);
+  r.querySelectorAll('textarea,input,[data-do=early],[data-do=late]').forEach(function(e){e.disabled=ok})});
+ count.textContent=ok?'Approved':n+' of '+rows.length+' checked';
+ btn.textContent=ok?'Reopen':'Approve';btn.disabled=!ok&&n<rows.length}
+function post(url,body){msg.textContent='';return fetch(base+url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Not saved. Please try again.');return j})})
+ .catch(function(e){msg.textContent=e instanceof TypeError?'Not saved. Check your internet and try again.':e.message;throw e})}
+// one request at a time per line, so a tick never overtakes the text before it
+function save(r,body){r.q=(r.q||Promise.resolve()).catch(function(){}).then(function(){return post('/line/'+r.dataset.n,body)}).then(function(j){
+ j.lines.forEach(function(l){var x=rows.find(function(y){return +y.dataset.n===l.n});x.dataset.a=l.start_ms;x.dataset.b=l.end_ms;if(x===r)box(x).checked=!!l.checked_by});
+ r.saved=body.text!==undefined?body.text:r.saved;paint()});return r.q}
+rows.forEach(function(r){var t=r.querySelector('textarea');r.saved=t.value;
+ t.addEventListener('change',function(){save(r,{text:t.value}).catch(function(){})});
+ r.addEventListener('click',function(e){var d=e.target.dataset.do;
+  if(d==='play'&&player&&player.seekTo){player.seekTo(r.dataset.a/1000,true);player.playVideo();stopAt=r.dataset.b/1000}
+  if(d==='early')save(r,{shift:-500}).catch(function(){});
+  if(d==='late')save(r,{shift:500}).catch(function(){})});
+ box(r).addEventListener('change',function(){var c=box(r);save(r,{text:t.value,checked:c.checked}).catch(function(){c.checked=!c.checked;paint()})})});
+document.getElementById('cc-next').onclick=function(){var r=rows.find(function(r){return !box(r).checked});if(r)r.scrollIntoView({behavior:'smooth'})};
+btn.onclick=function(){post('/status',{status:status==='approved'?'review':'approved'}).then(function(j){status=j.status;paint()}).catch(function(){})};
+window.addEventListener('beforeunload',function(e){if(rows.some(function(r){return r.querySelector('textarea').value!==r.saved}))e.preventDefault()});
+window.onYouTubeIframeAPIReady=function(){player=new YT.Player('cc-player',{host:'https://www.youtube.com',videoId:root.dataset.yt,playerVars:{rel:0,playsinline:1}})};
+setInterval(function(){if(!player||!player.getCurrentTime)return;var s=player.getCurrentTime();
+ if(stopAt&&s>=stopAt){player.pauseVideo();stopAt=null}
+ rows.forEach(function(r){r.classList.toggle('now',s*1000>=+r.dataset.a&&s*1000<+r.dataset.b)})},200);
+paint();var s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
+})();
+</script>
+{% endblock %}

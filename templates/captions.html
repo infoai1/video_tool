@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Check captions{% endblock %}
+{% block head %}<meta name="robots" content="noindex">
+<style>.cc-row{display:block;padding:1rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);margin:.7rem 0;text-decoration:none;color:var(--fg)}
+.cc-row small,.cc-who{color:var(--muted)}.cc-row b{display:block}</style>{% endblock %}
+{% block content %}
+<p class="cc-who">Signed in as {{ who or "local" }} · <a href="{{ url_for('logout') }}">Sign out</a></p>
+<h1>Check captions</h1>
+<p>Open a video, listen, correct what is wrong, and tick each caption.</p>
+{% for r in rows %}
+<a class="cc-row" href="{{ url_for('captions.review', tid=r.id) }}"><b>{{ r.title }}</b>
+<small>{{ r.language }} · {% if r.status == 'approved' %}Approved by {{ r.approved_by }}{% else %}{{ r.checked }} of {{ r.total }} checked{% endif %}</small></a>
+{% else %}<p>There are no captions to check right now.</p>{% endfor %}
+{% endblock %}
